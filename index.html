@@ -29,6 +29,13 @@ main{padding:18px 24px 40px;max-width:1600px;margin:0 auto}
 .hd .btn,header .btn{white-space:nowrap}
 @media(max-width:760px){header .app{display:none}header .btn{padding:6px 9px;font-size:12px;min-height:34px}.kp3{grid-template-columns:repeat(3,1fr)!important}.kp3 .card{padding:10px}.kp3 b{font-size:22px!important}.kp3 .prog{grid-column:1/-1}}
 @media(max-width:1300px){.upd{display:none}}
+.hbs{display:flex;flex-direction:column;gap:4px;margin-top:10px}
+.hb{display:grid;grid-template-columns:minmax(90px,38%) 1fr 34px;gap:8px;align-items:center;background:none;border:0;border-radius:6px;padding:3px 4px;color:var(--ink);text-align:left;font-size:13px;cursor:pointer}
+.hb:hover,.hb.on{background:#1A2029}.hb.on{outline:1px solid var(--y)}
+.hb .hl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb .ht{height:10px;background:#1C222B;border-radius:5px;overflow:hidden}.hb .ht i{display:block;height:100%;border-radius:5px}.hb b{text-align:right}
+.anim .hb .ht i{animation:grow 1s cubic-bezier(.2,.8,.2,1) both;transform-origin:left}
+.lt td,.lt th{font-size:12.5px;vertical-align:top}
+.lostb{margin-top:10px;padding:10px 12px;border-left:3px solid var(--r);background:var(--rt);border-radius:8px;font-size:13px}.lostb .ld{margin-top:6px}
 .inp{background:#0F1217;border:1px solid var(--line2);border-radius:9px;padding:10px 12px;color:#E8EBEF;font:inherit;font-size:16px}
 body.locked nav,body.locked #bPDF,body.locked #bOut,body.locked .upd{display:none!important}
 .btn{border:1px solid var(--line2);background:#141820;border-radius:9px;padding:8px 13px;font-size:14px;color:#C9CED6;min-height:40px;display:inline-flex;gap:6px;align-items:center}
@@ -171,7 +178,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 </head>
 <body>
 <header><img src="logo.png" alt="METRO CAT"><span class="app">Small Excavator Comparison</span>
-<nav><a href="#overview" data-p="overview">ภาพรวม</a><a href="#rank" data-p="rank">Top rank</a><a href="#battle" data-p="battle">Battle Card</a><a href="#sales" data-p="sales">ยอดขาย</a><a href="#master" data-p="master">ข้อมูล Master</a></nav>
+<nav><a href="#overview" data-p="overview">ภาพรวม</a><a href="#rank" data-p="rank">Top rank</a><a href="#battle" data-p="battle">Battle Card</a><a href="#sales" data-p="sales">ยอดขาย</a><a href="#lost" data-p="lost">Lost</a><a href="#master" data-p="master">ข้อมูล Master</a></nav>
 <div class="upd" id="upd">กำลังโหลดข้อมูล…</div><button class="btn y" id="bPDF" hidden>⇩ Export PDF</button><button class="btn" id="bOut" title="ออกจากระบบ">👤 <span id="who"></span> · ออก</button></header>
 <main id="main"><p class="mut">กำลังโหลดข้อมูล…</p></main>
 <dialog id="dlg"><div class="dh"><b id="dt"></b><button class="btn" id="dx">ปิด</button></div><div class="db" id="dbd"></div></dialog>
@@ -367,7 +374,7 @@ function bcard(cat,r){
  const {t,src}=bcText(cat,r);
  const lines=t.split('\n').filter(s=>s.trim());
  return `<div class="bc" data-bc="${esc(r.id)}"><h3>⚔ CAT ${esc(cat.model)} vs ${esc(r.model)}<button class="btn" style="min-height:32px;padding:3px 10px;font-size:12px" data-edit="${esc(r.id)}">✎ แก้ข้อความ</button></h3>
- <ol>${lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ol><p class="dim" style="margin:6px 0 0">${({shared:'ข้อความทีม (ทุกคนเห็นชุดเดียวกัน)',local:'ข้อความที่แก้ไว้ในเครื่องนี้',auto:'ร่างอัตโนมัติจากตัวเลขใน Master'})[src]}</p></div>`;
+ <ol>${lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ol><p class="dim" style="margin:6px 0 0">${({shared:'ข้อความทีม (ทุกคนเห็นชุดเดียวกัน)',local:'ข้อความที่แก้ไว้ในเครื่องนี้',auto:'ร่างอัตโนมัติจากตัวเลขใน Master'})[src]}</p>${lostFor(cat,r)}</div>`;
 }
 async function bcSave(cat,r,text){
  if(db){try{if(text==null)await db.doc('bcards/'+bcId(cat,r)).delete();else await db.doc('bcards/'+bcId(cat,r)).set({text,cat:cat.id,comp:r.id,at:new Date().toISOString()});return true}catch(e){toast('บันทึกให้ทีมไม่ได้: เฉพาะเจ้าของแอปแก้ได้ ('+(e.code||e.message||e)+')');return false}}
@@ -396,10 +403,11 @@ function master(){
  <label class="btn y" style="cursor:pointer">⇪ เลือกไฟล์ Master<input type="file" id="mFile" accept=".xlsx,.xlsm" style="position:absolute;opacity:0;width:1px;height:1px"></label> <span class="mut" id="mMsg"></span></div>
  ${pend}
  ${salesUpCard()}
+ ${lostUpCard()}
  <div class="card" style="margin-top:14px"><b>Export data.json (สำหรับเว็บ GitHub)</b><p class="mut" style="margin:6px 0 10px">ดาวน์โหลดข้อมูล Master ชุดที่ใช้อยู่ตอนนี้ (${esc(D.file)} · ${R.length} รุ่น) เป็นไฟล์ data.json แล้วนำไปวางทับไฟล์เดิมใน repo</p>
  <button class="btn y" id="bJSON">⇩ Export data.json</button></div>
  <div class="card" style="margin-top:14px"><b>ประวัติไฟล์ (ย้อนกลับได้)</b>${hist}</div>
- <div class="card" style="margin-top:14px"><b>Log การอัปโหลด</b>${LOG.length?LOG.map(l=>`<div class="ml"><span>${esc(fmtT(l.at))} · <b>${esc(l.by)}</b> · ${l.act==='rollback'?'ย้อนกลับเป็น':l.act==='sales'?'อัปโหลดยอดขาย':'อัปโหลด'} ${esc(l.file)} <span class="dim">(${esc(l.n)} รุ่น)</span></span></div>`).join(''):'<p class="dim">ยังไม่มีรายการ</p>'}</div>`;
+ <div class="card" style="margin-top:14px"><b>Log การอัปโหลด</b>${LOG.length?LOG.map(l=>`<div class="ml"><span>${esc(fmtT(l.at))} · <b>${esc(l.by)}</b> · ${l.act==='rollback'?'ย้อนกลับเป็น':l.act==='sales'?'อัปโหลดยอดขาย':l.act==='lost'?'อัปโหลด Lost sales':'อัปโหลด'} ${esc(l.file)} <span class="dim">(${esc(l.n)} รุ่น)</span></span></div>`).join(''):'<p class="dim">ยังไม่มีรายการ</p>'}</div>`;
 }
 const cut=v=>{v=v==null?'–':String(v);return v.length>90?v.slice(0,90)+'…':v};
 function fmtT(t){if(!t)return '-';const d=new Date(t);return isNaN(d)?String(t):d.toLocaleString('th-TH',{dateStyle:'medium',timeStyle:/T/.test(t)?'short':undefined})}
@@ -545,6 +553,79 @@ function sales(){
  <p class="dim" style="margin-top:12px">ยอด CAT มาจากไฟล์ Sales Transaction (เฉพาะ Type = CAT) · ${salesKey?'ยอดคู่แข่งมาจาก col Sales ใน Master':'ยอดคู่แข่ง: ยังไม่มี ใส่ใน col "Sales 2027" ของ Master แล้วอัปโหลด'} · เป้าและตลาด 2026 จากตารางเป้า Small Equipment</p>`;
 }
 
+/* ---------- LOST ---------- */
+let LOST=null,PENDL=null;
+const LBR=[['Komatsu',/komatsu|โคมัตสุ|โคมัตซุ|\bPC\d{2}/i],['Kubota',/kubota|คูโบต้า|คูโบ|\bKX0|\bU\d{2}-/i],['Yanmar',/yanmar|ยันม่าร์|ยันมาร์|vio\s?\d/i],['Kobelco',/kobelco|โกเบ|\bSK\d{2}/i],['Hitachi',/hitachi|ฮิตาชิ|\bZX\d{2}/i],['SANY',/sany|ซานี่|ซานี|\bSY\d{2}/i],['XCMG',/xcmg|\bXE\d{2}/i],['LiuGong',/liugong|หลิวกง|ลิ่วกง/i],['SDLG',/sdlg/i],['Zoomlion',/zoomlion|ซูมไลอ้อน/i],['Sumitomo',/sumitomo|ซูมิโตโม/i],['Hyundai',/hyundai|ฮุนได/i],['JCB',/\bjcb\b/i],['Bobcat',/bobcat/i],['Takeuchi',/takeuchi/i]];
+const cap=s=>{const k=String(s||'').trim();if(!k||/no competitor/i.test(k))return '';const f=LBR.find(([b])=>b.toUpperCase()===k.toUpperCase());return f?f[0]:k.charAt(0)+k.slice(1).toLowerCase()};
+function lostPrice(t){if(/มือสอง|used/i.test(String(t||'')))return null;const m=String(t||'').replace(/,/g,'').match(/ราคา\s*([\d.]+)\s*(ล้าน|M)?/i);if(!m)return null;let v=parseFloat(m[1]);if(m[2])v*=1e6;else if(v<100)v*=1e6;return v>=2e5&&v<=2e7?Math.round(v):null}
+async function parseLost(file){
+ await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+ const X=window.XLSX;const wb=X.read(await file.arrayBuffer(),{type:'array',cellDates:true});
+ const ws=wb.Sheets['Lost'];if(!ws)throw new Error('ไม่พบชีตชื่อ "Lost"');
+ const A=X.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});const H=(A[0]||[]).map(v=>String(v??'').trim());
+ const ci=n=>H.findIndex(h=>h.startsWith(n));const c={m:ci('รุ่น'),d:ci('วันที่'),r1:ci('เหตุผลหลัก'),r2:ci('เหตุผลรอง'),x:ci('รายละเอียด'),reg:ci('ภาค'),comp:ci('คู่แข่ง')};
+ for(const [k,v] of Object.entries(c))if(v<0)throw new Error('ไม่พบหัวคอลัมน์ที่ต้องใช้ ('+k+') ในแถวแรกของชีต Lost');
+ const rows=[];
+ for(let i=1;i<A.length;i++){const r=A[i];if(!r)continue;const g=mapCat(r[c.m]);if(!g)continue;
+  let d=r[c.d],ym='';if(d instanceof Date&&!isNaN(d))ym=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');else if(typeof d==='string'){const t=d.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/);if(t){let y=+t[3];if(y>2400)y-=543;ym=y+'-'+t[2].padStart(2,'0')}}
+  const x=String(r[c.x]??'').trim().slice(0,400);let comp=cap(r[c.comp]),inf=0;
+  if(!comp){const f=LBR.find(([,re])=>re.test(x));if(f){comp=f[0];inf=1}else if(/มือสอง|used/i.test(x)){comp='มือสอง';inf=1}}
+  rows.push({m:String(r[c.m]).trim(),g,ym,r1:String(r[c.r1]??'-').trim(),r2:String(r[c.r2]??'').trim(),x,reg:String(r[c.reg]??'-').trim(),comp,inf,p:lostPrice(x)})}
+ if(!rows.length)throw new Error('ไม่พบดีล Mini Excavator (303/305/307) ในชีต Lost');
+ return {rows,file:file.name,at:new Date().toISOString()};
+}
+async function confirmLost(){const p=PENDL;if(!p)return;
+ if(!db){LOST=p;PENDL=null;render();toast('อัปเดตในหน้านี้แล้ว (ยังไม่ได้บันทึกให้ทีม)');return}
+ try{await db.doc('lost/mini').set(p);await logAct('lost',p.file,p.rows.length);LOST=p;PENDL=null;loadHist();toast('อัปเดต Lost sales แล้ว ทุกคนเห็นข้อมูลใหม่')}
+ catch(e){toast('อัปเดตไม่สำเร็จ: เฉพาะเจ้าของแอปอัปโหลดได้ ('+(e.code||e.message||e)+')')}}
+function lostUpCard(){
+ const pv=PENDL?`<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px"><b style="color:var(--y)">ตรวจก่อนยืนยัน: ${esc(PENDL.file)}</b>
+ <p class="mut" style="margin:6px 0">ดีล Mini Ex ${PENDL.rows.length} ดีล · ${Object.entries(cnt(PENDL.rows,'g')).map(([k,v])=>esc(k)+' '+v).join(' · ')}</p>
+ <div class="row"><button class="btn y" id="lOK">ยืนยัน อัปเดต Lost sales</button><button class="btn" id="lNo">ยกเลิก</button></div></div>`:'';
+ return `<div class="card" style="margin-top:14px"><b>อัปโหลดไฟล์ Lost sales</b><p class="mut" style="margin:6px 0 10px">ไฟล์ Lost sales (ชีต Lost) แอปเก็บเฉพาะดีลรุ่น 303/305/307: รุ่น, เดือน, เหตุผล, ภาค, คู่แข่ง และรายละเอียด ไม่เก็บชื่อลูกค้าและชื่อพนักงานขาย
+ ${LOST?`<br>ใช้อยู่: ${esc(LOST.file)} · อัปเดต ${esc(fmtT(LOST.at))} · ${LOST.rows.length} ดีล`:''}</p>
+ <label class="btn y" style="cursor:pointer">⇪ เลือกไฟล์ Lost sales<input type="file" id="lFile" accept=".xlsx,.xlsm" style="position:absolute;opacity:0;width:1px;height:1px"></label> <span class="mut" id="lMsg"></span>${pv}</div>`}
+const cnt=(rows,k)=>{const o={};for(const r of rows){const v=r[k]||'(ไม่ระบุ)';o[v]=(o[v]||0)+1}return o};
+const top=(o,n=99)=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,n);
+const LG=[['','Mini Ex ทั้งหมด'],['303CR','303CR'],['303.5CR','303.5CR'],['305CR','305CR'],['305.5','305.5'],['307','307']];
+function hbars(list,key,color){const mx=Math.max(1,...list.map(x=>x[1]));return list.map(([k,v])=>`<button class="hb ${st['lf'+key]===k?'on':''}" data-lf="${key}" data-lv="${esc(k)}"><span class="hl">${esc(k)}</span><span class="ht"><i style="width:${v/mx*100}%;background:${typeof color==='function'?color(k):color}"></i></span><b>${v}</b></button>`).join('')}
+function lost(){
+ if(!LOST)return `<h1>Lost Analysis</h1><p class="mut">${window.claude?'ยังไม่มีข้อมูล Lost sales ผู้ดูแลอัปโหลดได้ที่หน้า ข้อมูล Master':'เมนูนี้ใช้ได้เฉพาะแอปบน Claude'}</p>`;
+ const g=st.lg||'',all=LOST.rows.filter(r=>!g||r.g===g);
+ const f=all.filter(r=>(!st.lfr||r.r1===st.lfr)&&(!st.lfc||(r.comp||'(ไม่ระบุ)')===st.lfc)&&(!st.lfg||r.reg===st.lfg));
+ const known=all.filter(r=>r.comp).length,inf=all.filter(r=>r.inf).length;
+ const tr=top(cnt(all,'r1'),1)[0],tc=top(cnt(all.filter(r=>r.comp&&r.comp!=='มือสอง'),'comp'),1)[0];
+ const ps=all.filter(r=>r.p);
+ const mons=[...new Set(all.map(r=>r.ym).filter(Boolean))].sort();const mc=cnt(all,'ym');const mmx=Math.max(1,...mons.map(m=>mc[m]));
+ const fl=[st.lfr&&['r',st.lfr],st.lfc&&['c',st.lfc],st.lfg&&['g',st.lfg]].filter(Boolean);
+ const byModel=LG.slice(1).map(([k])=>[k,all.filter(r=>r.g===k)]).filter(x=>x[1].length);
+ const R5=top(cnt(all,'r1'),5).map(x=>x[0]);
+ return `<div class="row" style="justify-content:space-between;margin-bottom:12px"><h1 style="margin:0">Lost Analysis <span class="mut" style="font-size:15px;font-weight:500">ดีลที่แพ้ · ${esc(LOST.file)}</span></h1></div>
+ <div class="row" style="margin-bottom:14px">${LG.map(([k,n])=>`<button class="pill ${k===g?'on':''}" data-lg="${k}">${n}</button>`).join('')}</div>
+ <div class="grid kp3" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr));margin-bottom:14px">
+  <div class="card"><div class="dim">ดีลที่แพ้</div><b style="font-size:30px;color:var(--r)" data-cu="${all.length}">${all.length}</b> <span class="mut">ดีล</span></div>
+  <div class="card"><div class="dim">เหตุผลอันดับ 1</div><b style="font-size:20px">${esc(tr?tr[0]:'-')}</b><div class="dim">${tr?tr[1]+' ดีล ('+(tr[1]/all.length*100).toFixed(0)+'%)':''}</div></div>
+  <div class="card"><div class="dim">แพ้ให้มากสุด</div><b style="font-size:20px">${esc(tc?tc[0]:'-')}</b><div class="dim">${tc?tc[1]+' ดีล':''} · รู้ชื่อคู่แข่ง ${known}/${all.length}</div></div>
+  <div class="card"><div class="dim">ราคาคู่แข่งที่ลูกค้าได้ (เฉลี่ย)</div><b style="font-size:20px">${ps.length?'฿'+(ps.reduce((s,r)=>s+r.p,0)/ps.length/1e6).toFixed(2)+'M':'-'}</b><div class="dim">จาก ${ps.length} ดีลที่ระบุราคา</div></div></div>
+ <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))">
+  <div class="card"><b>เหตุผลหลัก</b><div class="hbs">${hbars(top(cnt(all,'r1')),'r','var(--r)')}</div></div>
+  <div class="card"><b>แพ้ให้ใคร</b><div class="hbs">${hbars(top(cnt(all,'comp')),'c',k=>BC[k]||'#6B7684')}</div><p class="dim" style="margin:6px 0 0">* ${inf} ดีลไม่ได้กรอกช่องคู่แข่ง แอปอ่านชื่อแบรนด์จากรายละเอียดแทน</p></div>
+  <div class="card"><b>ภาค</b><div class="hbs">${hbars(top(cnt(all,'reg')),'g','var(--b)')}</div></div>
+  <div class="card"><b>รายเดือน</b><div style="display:flex;gap:4px;align-items:end;height:120px;margin-top:10px">${mons.map((m,i)=>`<div style="flex:1;display:flex;flex-direction:column;justify-content:end;height:100%;text-align:center" title="${m} ${mc[m]} ดีล"><span class="dim" style="font-size:10px">${mc[m]}</span><div class="mbar" style="animation-delay:${i*40}ms;height:${mc[m]/mmx*90}px;background:var(--r);border-radius:3px 3px 0 0"></div><span class="dim" style="font-size:9px">${MON[+m.slice(5)-1]||''}</span></div>`).join('')}</div></div>
+ </div>
+ ${byModel.length>1?`<div class="card" style="margin-top:14px"><b>รุ่น × เหตุผล</b><div class="scroll"><table class="ov" style="--minw:560px;--lw:110px;margin-top:8px"><thead><tr><th class="rl">รุ่น</th>${R5.map(r=>`<th>${esc(r)}</th>`).join('')}<th>รวม</th></tr></thead><tbody>${byModel.map(([k,rs])=>{const o=cnt(rs,'r1');return `<tr><th class="rl">${esc(k)}</th>${R5.map(r=>`<td style="${o[r]?`background:rgba(251,113,133,${Math.min(.5,o[r]/20)})`:''}">${o[r]||''}</td>`).join('')}<td><b>${rs.length}</b></td></tr>`}).join('')}</tbody></table></div></div>`:''}
+ <div class="card" style="margin-top:14px"><div class="row" style="justify-content:space-between"><b>รายการดีล (${f.length})</b><span>${fl.map(([k,v])=>`<button class="pchip" data-lclr="${k}">✕ ${esc(v)}</button>`).join(' ')}</span></div>
+ <p class="dim" style="margin:4px 0 8px">แตะแท่งกราฟด้านบนเพื่อกรอง</p>
+ <div class="scroll" style="max-height:520px;overflow:auto"><table class="ov lt" style="--minw:820px;--lw:84px"><thead><tr><th class="rl">เดือน</th><th>รุ่น</th><th>คู่แข่ง</th><th>เหตุผล</th><th>ราคาคู่แข่ง</th><th style="text-align:left">รายละเอียด</th></tr></thead><tbody>
+ ${f.slice().sort((a,b)=>b.ym.localeCompare(a.ym)).map(r=>`<tr><th class="rl">${esc(r.ym)}</th><td>${esc(r.m)}</td><td>${esc(r.comp||'–')}${r.inf?'<sup class="dim">*</sup>':''}</td><td class="t">${esc(r.r1)}<div class="dim">${esc(r.r2)}</div></td><td>${r.p?'฿'+(r.p/1e6).toFixed(2)+'M':'–'}</td><td class="t" style="text-align:left;min-width:300px">${esc(r.x)}</td></tr>`).join('')}</tbody></table></div></div>`;
+}
+function lostFor(cat,r){
+ if(!LOST)return '';const g=mapCat(cat.model);const ds=LOST.rows.filter(x=>x.comp===r.brand);if(!ds.length)return '';
+ const same=ds.filter(x=>x.g===g);const show=(same.length?same:ds).slice().sort((a,b)=>b.ym.localeCompare(a.ym)).slice(0,4);
+ return `<div class="lostb"><b>📉 ดีลที่ CAT แพ้ให้ ${esc(r.brand)}: ${ds.length} ดีล${same.length?` · รุ่น ${esc(g)} ${same.length} ดีล`:' (ทุกรุ่น Mini Ex)'}</b>
+ ${show.map(x=>`<div class="ld"><span class="dim">${esc(x.ym)} · ${esc(x.m)} · ${esc(x.r1)}${x.p?' · ฿'+(x.p/1e6).toFixed(2)+'M':''}</span><br>${esc(x.x)}</div>`).join('')}</div>`;
+}
+
 /* ---------- field + model dialogs ---------- */
 const dlg=document.getElementById('dlg');
 function openFields(){
@@ -598,7 +679,7 @@ document.addEventListener('submit',e=>{const f=e.target;e.preventDefault();
  if(f.id==='fLogin'){const u=f.u.value.trim().toLowerCase(),k=HX(u+'|'+f.p.value);if(USERS[u]&&USERS[u]===k){AUTH={u,k};try{localStorage.setItem('sec.auth',JSON.stringify(AUTH))}catch(e){}render()}else{f.p.value='';document.getElementById('lMsg').textContent='User name หรือ Password ไม่ถูกต้อง'}}
  if(f.id==='fUp'){if(HX('upload|'+f.p.value)===UPH){UPOK=true;render()}else{f.p.value='';document.getElementById('uMsg').textContent='รหัสผ่านไม่ถูกต้อง'}}
 });
-function page(){const p=location.hash.slice(1);return ['overview','rank','battle','sales','master'].includes(p)?p:'overview'}
+function page(){const p=location.hash.slice(1);return ['overview','rank','battle','sales','lost','master'].includes(p)?p:'overview'}
 let LASTP=null;
 function animSales(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;document.body.classList.add('anim');clearTimeout(animSales.t);animSales.t=setTimeout(()=>document.body.classList.remove('anim'),1800);
  main.querySelectorAll('[data-cu]').forEach(el=>{const n=+el.dataset.cu;if(!n)return;const t0=performance.now();const f=t=>{const k=Math.min(1,(t-t0)/1000);el.textContent=Math.round(n*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)})}
@@ -607,8 +688,8 @@ function render(){
  if(!AUTH){main.innerHTML=loginPage();return}
  if(!D){main.innerHTML='<p class="mut">กำลังโหลดข้อมูล…</p>';return}
  const p=page();document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.p===p));
- const enter=p==='sales'&&LASTP!=='sales';LASTP=p;
- main.innerHTML=(p==='master'&&!UPOK)?upGate():({overview,rank,battle,sales,master})[p]();
+ const enter=(p==='sales'||p==='lost')&&LASTP!==p;LASTP=p;
+ main.innerHTML=(p==='master'&&!UPOK)?upGate():({overview,rank,battle,sales,lost,master})[p]();
  const s=document.getElementById('sort');if(s)s.value=st.sort;
  if(enter)animSales();
 }
@@ -636,6 +717,11 @@ document.addEventListener('click',e=>{
  else if(b.id==='mNo'){PEND=null;render()}
  else if(b.id==='sOK'){if(UPOK)confirmSales()}
  else if(b.id==='sNo'){PENDS=null;render()}
+ else if(b.id==='lOK'){if(UPOK)confirmLost()}
+ else if(b.id==='lNo'){PENDL=null;render()}
+ else if(d.lg!=null&&b.classList.contains('pill')){st.lg=d.lg;st.lfr=st.lfc=st.lfg='';save();render()}
+ else if(d.lf){const k='lf'+d.lf;st[k]=st[k]===d.lv?'':d.lv;save();render()}
+ else if(d.lclr){st['lf'+d.lclr]='';save();render()}
  else if(d.roll){if(UPOK)rollback(d.roll)}
  else if(b.id==='bPDF')exportPDF();
  else if(b.id==='bJSON')exportJSON();
@@ -643,6 +729,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{
  const t=e.target;
  if(t.id==='sort'){st.sort=t.value;save();render()}
+ if(t.id==='lFile'&&t.files[0]){const f=t.files[0];const m=document.getElementById('lMsg');m.textContent='กำลังอ่านไฟล์…';parseLost(f).then(p=>{PENDL=p;render()}).catch(e=>{m.textContent='อ่านไฟล์ไม่ได้: '+(e.message||e)})}
  if(t.id==='sy'){st.sy=t.value;save();render()}
  if(t.id==='sFile'&&t.files[0]){const f=t.files[0];const m=document.getElementById('sMsg');m.textContent='กำลังอ่านไฟล์…';parseSales(f).then(p=>{PENDS=p;render()}).catch(e=>{m.textContent='อ่านไฟล์ไม่ได้: '+(e.message||e)})}
  if(t.id==='mFile'&&t.files[0]){const f=t.files[0];const m=document.getElementById('mMsg');m.textContent='กำลังอ่านไฟล์…';parseMaster(f).then(({data,warn})=>{PEND={data,warn,file:f.name,diff:diff(D,data)};render()}).catch(e=>{m.textContent='อ่านไฟล์ไม่ได้: '+(e.message||e)})}
@@ -665,6 +752,7 @@ fetch('data.json').then(r=>r.json()).then(j=>{if(!D)apply(j,'file')}).catch(err=
  try{db=window.claude&&await window.claude.use('db')}catch(e){db=null}
  if(db){
   db.doc('master/current').onSnapshot(s=>{if(s.exists){const x=s.data();try{const j=JSON.parse(x.json);if(!D||j.updated!==D.updated)apply(j,'db')}catch(e){}}},()=>{});
+  db.doc('lost/mini').onSnapshot(s=>{if(s.exists){LOST=s.data();if(D&&(page()==='lost'||page()==='battle')&&!document.querySelector('.bc textarea'))render()}},()=>{});
   db.doc('sales/cat').onSnapshot(s=>{if(s.exists){SALES=s.data();if(D&&page()==='sales')render()}},()=>{});
   db.collection('bcards').onSnapshot(q=>{const o={};for(const d of q.docs){const x=d.data();if(x&&x.text!=null)o[d.id]=x.text}BCS=o;if(D&&page()==='battle'&&!document.querySelector('.bc textarea'))render()},()=>{});
   loadHist();
