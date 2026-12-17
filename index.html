@@ -396,6 +396,8 @@ function master(){
  <label class="btn y" style="cursor:pointer">⇪ เลือกไฟล์ Master<input type="file" id="mFile" accept=".xlsx,.xlsm" style="position:absolute;opacity:0;width:1px;height:1px"></label> <span class="mut" id="mMsg"></span></div>
  ${pend}
  ${salesUpCard()}
+ <div class="card" style="margin-top:14px"><b>Export data.json (สำหรับเว็บ GitHub)</b><p class="mut" style="margin:6px 0 10px">ดาวน์โหลดข้อมูล Master ชุดที่ใช้อยู่ตอนนี้ (${esc(D.file)} · ${R.length} รุ่น) เป็นไฟล์ data.json แล้วนำไปวางทับไฟล์เดิมใน repo</p>
+ <button class="btn y" id="bJSON">⇩ Export data.json</button></div>
  <div class="card" style="margin-top:14px"><b>ประวัติไฟล์ (ย้อนกลับได้)</b>${hist}</div>
  <div class="card" style="margin-top:14px"><b>Log การอัปโหลด</b>${LOG.length?LOG.map(l=>`<div class="ml"><span>${esc(fmtT(l.at))} · <b>${esc(l.by)}</b> · ${l.act==='rollback'?'ย้อนกลับเป็น':l.act==='sales'?'อัปโหลดยอดขาย':'อัปโหลด'} ${esc(l.file)} <span class="dim">(${esc(l.n)} รุ่น)</span></span></div>`).join(''):'<p class="dim">ยังไม่มีรายการ</p>'}</div>`;
 }
@@ -636,6 +638,7 @@ document.addEventListener('click',e=>{
  else if(b.id==='sNo'){PENDS=null;render()}
  else if(d.roll){if(UPOK)rollback(d.roll)}
  else if(b.id==='bPDF')exportPDF();
+ else if(b.id==='bJSON')exportJSON();
 });
 document.addEventListener('change',e=>{
  const t=e.target;
@@ -656,7 +659,7 @@ function apply(j,src){
  document.getElementById('upd').textContent='Master อัปเดต '+fmtT(j.updated)+' · '+R.length+' รุ่น';
  if(!document.querySelector('.bc textarea')&&!document.activeElement?.matches?.('input,select'))render();
 }
-let db=null;
+let db=null,DL=null;
 fetch('data.json').then(r=>r.json()).then(j=>{if(!D)apply(j,'file')}).catch(err=>{if(!D)main.innerHTML='<p class="tbd">โหลดข้อมูลไม่สำเร็จ ลองรีเฟรชหน้า</p>'});
 (async()=>{
  try{db=window.claude&&await window.claude.use('db')}catch(e){db=null}
@@ -667,11 +670,13 @@ fetch('data.json').then(r=>r.json()).then(j=>{if(!D)apply(j,'file')}).catch(err=
   loadHist();
  }
  try{DL=window.claude&&await window.claude.use('downloads')}catch(e){DL=null}
- document.querySelectorAll('#bPDF').forEach(b=>b.hidden=!DL);
+ document.querySelectorAll('#bPDF').forEach(b=>b.hidden=!(DL||!window.claude));
 })();
-let DL=null;
+async function exportJSON(){const bl=new Blob([JSON.stringify(D)],{type:'application/json'});
+ if(!DL){const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='data.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);return}
+ try{await DL.save({filename:'data.json',data:bl})}catch(e){if(e&&e.code!=='declined')toast('Export ไม่สำเร็จ: '+(e.message||e.code||e))}}
 async function exportPDF(){
- const btn=document.getElementById('bPDF');if(!DL){toast('Export ใช้ไม่ได้ในมุมมองนี้');return}
+ const btn=document.getElementById('bPDF');if(!DL&&window.claude){toast('Export ใช้ไม่ได้ในมุมมองนี้');return}
  btn.disabled=true;btn.textContent='กำลังสร้าง PDF…';
  try{
   await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
@@ -684,7 +689,7 @@ async function exportPDF(){
   const pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight();const k=pw/cv.width;const sliceH=Math.floor(ph/k);
   for(let y=0,i=0;y<cv.height;y+=sliceH,i++){const c=document.createElement('canvas');c.width=cv.width;c.height=Math.min(sliceH,cv.height-y);const g=c.getContext('2d');g.fillStyle='#0B0D11';g.fillRect(0,0,c.width,c.height);g.drawImage(cv,0,-y);if(i)pdf.addPage();pdf.setFillColor(11,13,17);pdf.rect(0,0,pw,ph,'F');pdf.addImage(c.toDataURL('image/jpeg',.9),'JPEG',0,0,pw,c.height*k)}
   const p=page();const name=`Small-Excavator-${p}-${p==='battle'?curCat().model:p==='rank'?st.rcls:st.cls}.pdf`.replace(/[^A-Za-z0-9._-]/g,'_');
-  await DL.save({filename:name,data:pdf.output('blob')});
+  if(DL)await DL.save({filename:name,data:pdf.output('blob')});else pdf.save(name);
  }catch(e){if(e&&e.code!=='declined')toast('Export ไม่สำเร็จ: '+(e.message||e.code||e))}
  finally{btn.disabled=false;btn.textContent='⇩ Export PDF'}
 }
